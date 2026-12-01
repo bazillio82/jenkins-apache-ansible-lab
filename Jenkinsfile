@@ -5,14 +5,21 @@ pipeline {
         timestamps()
         disableConcurrentBuilds()
         timeout(time: 15, unit: 'MINUTES')
+        skipDefaultCheckout()
     }
 
     stages {
+        stage('Checkout') {
+            steps {
+                checkout scm
+            }
+        }
+
         stage('Environment') {
             steps {
                 sh '''
                     set -eu
-                    echo "=== SYSTEM ==="
+                    echo "=== ENVIRONMENT ==="
                     hostname
                     whoami
                     java -version
@@ -42,31 +49,50 @@ pipeline {
             }
         }
 
+        stage('HTTP Tests') {
+            steps {
+                sh '''
+                    set -eu
+                    mkdir -p reports
+                    bash -o pipefail -c 'bash scripts/test-http.sh | tee reports/http-tests.txt'
+                '''
+            }
+        }
+
+        stage('Analyze Apache Logs') {
+            steps {
+                sh '''
+                    set -eu
+                    mkdir -p reports
+                    bash -o pipefail -c 'sudo -n /usr/local/sbin/jenkins-apache-log-report | tee reports/apache-log-analysis.txt'
+                '''
+            }
+        }
+
         stage('Verify Apache') {
             steps {
                 sh '''
                     set -eu
                     systemctl is-active --quiet apache2
-                    curl --fail --silent --show-error \
-                      http://127.0.0.1/
-                    echo
-                    echo "Apache deployment verified"
+                    echo "Apache service is active"
                 '''
             }
         }
     }
 
     post {
+        always {
+            archiveArtifacts artifacts: 'reports/*.txt',
+                             allowEmptyArchive: true
+            echo 'Build finished.'
+        }
+
         success {
-            echo 'Apache deployment completed successfully.'
+            echo 'Apache CI/CD Pipeline completed successfully.'
         }
 
         failure {
-            echo 'Apache deployment failed. Check Console Output.'
-        }
-
-        always {
-            echo "Build finished."
+            echo 'Pipeline failed. Check Console Output and Artifacts.'
         }
     }
 }
