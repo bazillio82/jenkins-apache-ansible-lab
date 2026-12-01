@@ -1,0 +1,50 @@
+---
+- name: Install and configure Apache2
+  hosts: localhost
+  connection: local
+  gather_facts: false
+
+  tasks:
+    - name: Install Apache2
+      ansible.builtin.apt:
+        name: apache2
+        state: present
+        update_cache: true
+
+    - name: Enable Apache rewrite module
+      community.general.apache2_module:
+        name: rewrite
+        state: present
+      notify: Reload Apache
+
+    - name: Deploy Jenkins HTTP test configuration
+      ansible.builtin.copy:
+        src: /opt/jenkins-apache-lab/jenkins-lab.conf
+        dest: /etc/apache2/conf-available/jenkins-lab.conf
+        owner: root
+        group: root
+        mode: '0644'
+      notify: Reload Apache
+
+    - name: Enable Jenkins HTTP test configuration
+      ansible.builtin.file:
+        src: /etc/apache2/conf-available/jenkins-lab.conf
+        dest: /etc/apache2/conf-enabled/jenkins-lab.conf
+        state: link
+      notify: Reload Apache
+
+    - name: Validate Apache configuration
+      ansible.builtin.command: apache2ctl configtest
+      changed_when: false
+
+    - name: Enable and start Apache2
+      ansible.builtin.systemd_service:
+        name: apache2
+        enabled: true
+        state: started
+
+  handlers:
+    - name: Reload Apache
+      ansible.builtin.systemd_service:
+        name: apache2
+        state: reloaded
