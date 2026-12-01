@@ -1,0 +1,20 @@
+# Jenkins
+*.log
+*.tmp
+workspace/
+
+# Ansible
+*.retry
+.ansible/
+
+# Generated reports
+reports/*
+!reports/.gitkeep
+
+# Screenshots
+.DS_Store
+
+# Secrets
+.env
+*.pem
+*.key
